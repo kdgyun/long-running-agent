@@ -1,0 +1,4 @@
+interface:
+  display_name: "Long-running Agent"
+  short_description: "프로젝트에 맞는 장기 실행과 재개, 에이전트 협업 환경 구성"
+  default_prompt: "Use $long-running-agent to inspect this project, ask me the relevant setup questions in stages, and configure the workflow from my answers."

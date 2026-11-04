@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "",
+    "type": "unknown",
+    "context_files": [],
+    "skills": []
+  },
+  "purpose": {
+    "objective": "",
+    "deliverables": [],
+    "completion_criteria": [],
+    "non_goals": []
+  },
+  "execution": {
+    "checkpoint_minutes": 20,
+    "max_retries": 2,
+    "verification": []
+  },
+  "collaboration": {
+    "enabled": false,
+    "coordinator": "active_agent",
+    "peers": [],
+    "ownership": {}
+  },
+  "logging": {
+    "keep_native_sessions": true,
+    "submission_required": false,
+    "session_files": []
+  },
+  "project_rules": [],
+  "extensions": {}
+}

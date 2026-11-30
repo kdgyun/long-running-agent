@@ -332,7 +332,8 @@ def doctor(args):
         raise ValueError("Missing setup files: " + ", ".join(missing))
     for name in ("AGENTS.md", "CLAUDE.md"):
         text = (root / name).read_text(encoding="utf-8")
-        if text.count(BEGIN) != 1 or text.count(END) != 1:
+        if (text.count(BEGIN) != 1 or text.count(END) != 1
+                or text.index(BEGIN) > text.index(END)):
             raise ValueError(f"Invalid managed section in {name}")
     report.update({"healthy": True, "cli_availability": {
         name: bool(shutil.which(name)) for name in HOSTS}, "authentication_checked": False,
@@ -361,6 +362,10 @@ def checkpoint(args):
     profile = read_json(within(root, Path(STATE_DIR) / "project.json"))
     validate_profile(profile)
     with checkpoint_lock(root):
+        handoff_path = within(root, Path(STATE_DIR) / "handoff.md")
+        journal = within(root, Path(STATE_DIR) / "journal.jsonl")
+        if journal.exists() and not journal.is_file():
+            raise ValueError(f"Expected a regular file: {journal}")
         state = read_json(state_path)
         validate_state(state)
         if args.expected_revision is not None and args.expected_revision != state["revision"]:
@@ -374,9 +379,10 @@ def checkpoint(args):
             state["artifacts"] = list(dict.fromkeys(state.get("artifacts", []) + args.artifact))
         if args.blocker is not None:
             state["blockers"] = args.blocker
-        atomic_write(state_path, encoded(state))
-        atomic_write(within(root, Path(STATE_DIR) / "handoff.md"), handoff(state, profile))
-        journal = within(root, Path(STATE_DIR) / "journal.jsonl")
+        changes = {}
+        add_change(changes, state_path, encoded(state))
+        add_change(changes, handoff_path, handoff(state, profile))
+        apply_changes(changes)
         with journal.open("ab") as stream:
             stream.write(json.dumps(state, ensure_ascii=False).encode() + b"\n")
     return {"project": str(root), "state": state}

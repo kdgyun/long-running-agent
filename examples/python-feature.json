@@ -1,0 +1,17 @@
+{
+  "project": {
+    "type": "python-application",
+    "context_files": ["README.md", "pyproject.toml"]
+  },
+  "purpose": {
+    "objective": "Add CSV import with row validation and actionable error messages",
+    "deliverables": ["CSV import implementation", "Regression tests", "Usage documentation"],
+    "completion_criteria": ["Valid rows import correctly", "Invalid rows report their row number", "Existing tests pass"],
+    "non_goals": ["Changing unrelated storage or authentication behavior"]
+  },
+  "execution": {
+    "verification": [
+      {"name": "unit tests", "command": "python3 -m unittest discover -s tests -v"}
+    ]
+  }
+}

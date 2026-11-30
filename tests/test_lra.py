@@ -188,6 +188,64 @@ class WorkflowTests(unittest.TestCase):
         journal = (self.root / lra.STATE_DIR / "journal.jsonl").read_text().splitlines()
         self.assertEqual(len(journal), 1)
 
+    def test_checkpoint_rejects_symlink_targets_without_advancing_state(self):
+        lra.setup(self.args)
+        before = (self.root / lra.STATE_DIR / "state.json").read_bytes()
+        outside = self.base / "outside-checkpoint.txt"
+        outside.write_bytes(b"Unrelated file must not change.\n")
+        for name in ("handoff.md", "journal.jsonl"):
+            with self.subTest(target=name):
+                target = self.root / lra.STATE_DIR / name
+                original = target.read_bytes() if target.exists() else None
+                target.unlink(missing_ok=True)
+                target.symlink_to(outside)
+                try:
+                    with self.assertRaises(ValueError):
+                        self.checkpoint()
+                    self.assertEqual((self.root / lra.STATE_DIR / "state.json").read_bytes(), before)
+                    self.assertEqual(outside.read_bytes(), b"Unrelated file must not change.\n")
+                finally:
+                    target.unlink()
+                    if original is not None:
+                        target.write_bytes(original)
+                    (self.root / lra.STATE_DIR / "state.json").write_bytes(before)
+
+    def test_checkpoint_rejects_directory_targets_without_advancing_state(self):
+        lra.setup(self.args)
+        before = (self.root / lra.STATE_DIR / "state.json").read_bytes()
+        for name in ("handoff.md", "journal.jsonl"):
+            with self.subTest(target=name):
+                target = self.root / lra.STATE_DIR / name
+                original = target.read_bytes() if target.exists() else None
+                target.unlink(missing_ok=True)
+                target.mkdir()
+                try:
+                    with self.assertRaises(ValueError):
+                        self.checkpoint()
+                    self.assertEqual((self.root / lra.STATE_DIR / "state.json").read_bytes(), before)
+                    self.assertEqual(list(target.iterdir()), [])
+                finally:
+                    target.rmdir()
+                    if original is not None:
+                        target.write_bytes(original)
+                    (self.root / lra.STATE_DIR / "state.json").write_bytes(before)
+
+    def test_doctor_rejects_reversed_managed_sections(self):
+        lra.setup(self.args)
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            with self.subTest(instructions=name):
+                target = self.root / name
+                original = target.read_bytes()
+                text = original.decode()
+                target.write_text(text.replace(lra.BEGIN, "__LRA_BEGIN__")
+                                  .replace(lra.END, lra.BEGIN)
+                                  .replace("__LRA_BEGIN__", lra.END), encoding="utf-8")
+                try:
+                    with self.assertRaisesRegex(ValueError, "Invalid managed section"):
+                        lra.doctor(self.args)
+                finally:
+                    target.write_bytes(original)
+
     @unittest.skipUnless(shutil.which("git"), "Git is optional")
     def test_local_install_can_be_switched_to_tracked_without_changing_gitignore(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True, capture_output=True)
